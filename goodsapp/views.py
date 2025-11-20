@@ -1,4 +1,4 @@
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework import viewsets
 # 分页器
@@ -6,7 +6,7 @@ from rest_framework import viewsets
 # from rest_framework.pagination import PageNumberPagination
 from goodsapp.models import Category, Goods
 from goodsapp.serializers import CategorySerializer, GoodsListSerializer, GoodsDetailPageSerializer,GoodsSerializer
-
+from rest_framework.permissions import AllowAny
 
 # from django.http import FileResponse, HttpResponseNotFound
 # from django.conf import settings
@@ -67,6 +67,7 @@ from goodsapp.serializers import CategorySerializer, GoodsListSerializer, GoodsD
 # 获取类名
 
 @api_view(['GET'])
+@permission_classes([AllowAny])
 def get_categories(request):
     """原有的获取分类列表的视图函数，用于导航栏"""
     categories = Category.objects.all()

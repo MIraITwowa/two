@@ -283,3 +283,181 @@ def update_cart(request, item_id):
 #             {'status': 'error', 'message': f'结算失败: {str(e)}'},
 #             status=status.HTTP_500_INTERNAL_SERVER_ERROR
 #         )
+
+
+
+
+
+# import os
+# import django
+#
+# os.environ.setdefault("DJANGO_SETTINGS_MODULE", "crossborder_trade.settings")
+# django.setup()
+# from rest_framework.response import Response
+# from django.db import transaction
+# from django.utils import timezone
+# import uuid
+# import redis
+# from django.shortcuts import get_object_or_404
+# from rest_framework.decorators import api_view, permission_classes
+# from rest_framework.permissions import IsAuthenticated
+# from rest_framework import status
+# from goodsapp.models import Goods
+# from userapp.models import Address, RealName
+# from cartapp.models import CartItem
+# from orderapp.models import Order, Orderitem
+# from cartapp.tasks import process_order_notification  # 正确的导入路径  # 导入Celery任务
+# from crossborder_trade.kafka_producer import send_stock_change_message  # 导入Kafka生产者
+#
+# # Redis连接（从settings读取配置）
+# from django.conf import settings
+#
+# REDIS_CONN = redis.Redis(
+#     host=settings.REDIS_HOST,
+#     port=settings.REDIS_PORT,
+#     db=settings.REDIS_DB,
+#     decode_responses=True
+# )
+#
+# # 常量定义
+# ORDER_EXPIRE_SEC = 15 * 60  # 订单有效期15分钟
+# REDIS_IDEMPOTENT_KEY = "checkout:idempotent:{}:{}"  # 幂等键
+# REDIS_STOCK_LOCK_KEY = "checkout:stock:lock:{}"  # 库存锁
+# REDIS_CART_CACHE_KEY = "cart:user:{}"  # 购物车缓存键
+#
+#
+# @api_view(['POST'])
+# @permission_classes([IsAuthenticated])
+# def checkout(request):
+#     """高并发结算接口：集成Redis锁、Celery异步、Kafka消息"""
+#     try:
+#         user = request.user
+#         idempotent_id = request.data.get("idempotent_id")
+#         if not idempotent_id:
+#             return Response(
+#                 {"error": "请传入idempotent_id"},
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+#
+#         # 1. 幂等性控制（Redis分布式锁）
+#         redis_idem_key = REDIS_IDEMPOTENT_KEY.format(user.id, idempotent_id)
+#         if not REDIS_CONN.setnx(redis_idem_key, "processing"):
+#             if REDIS_CONN.get(redis_idem_key) == "success":
+#                 return Response({
+#                     "status": "success",
+#                     "message": "订单已创建",
+#                     "order_id": REDIS_CONN.get(f"{redis_idem_key}:order_id")
+#                 })
+#             return Response(
+#                 {"error": "订单处理中，请稍后"},
+#                 status=status.HTTP_409_CONFLICT
+#             )
+#         REDIS_CONN.expire(redis_idem_key, ORDER_EXPIRE_SEC)
+#
+#         # 2. 用户状态校验
+#         real_name = RealName.objects.filter(rUserInfo=user, is_verified=True).first()
+#         if not real_name:
+#             REDIS_CONN.delete(redis_idem_key)
+#             return Response(
+#                 {"error": "请完成实名认证"},
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+#
+#         address = get_object_or_404(Address, id=request.data.get("address_id"), aUserInfo=user)
+#
+#         # 3. 核心事务处理
+#         with transaction.atomic():
+#             # 获取购物车项（带行锁）
+#             cart_item_ids = request.data.get("cart_item_ids", [])
+#             cart_filter = {"userInfo": user, "is_delete": False}
+#             if cart_item_ids:
+#                 cart_filter["id__in"] = cart_item_ids
+#
+#             cart_items = CartItem.objects.select_for_update().filter(**cart_filter).select_related("goods")
+#             if not cart_items.exists():
+#                 REDIS_CONN.delete(redis_idem_key)
+#                 return Response(
+#                     {"error": "购物车为空"},
+#                     status=status.HTTP_400_BAD_REQUEST
+#                 )
+#
+#             # 库存校验与扣减
+#             order_items_data = []
+#             total_amount = 0
+#             for item in cart_items:
+#                 goods = item.goods
+#                 # Redis库存预检查（减少DB压力）
+#                 redis_stock_key = f"goods:stock:{goods.id}"
+#                 cached_stock = REDIS_CONN.get(redis_stock_key)
+#                 if cached_stock and int(cached_stock) < item.num:
+#                     raise Exception(f"商品{goods.name}库存不足")
+#
+#                 # DB行锁校验（最终一致性）
+#                 goods_locked = Goods.objects.select_for_update().get(id=goods.id)
+#                 if goods_locked.stock < item.num:
+#                     raise Exception(f"商品{goods.name}库存不足")
+#                 if goods_locked.price != item.price:
+#                     raise Exception(f"商品{goods.name}价格已更新")
+#
+#                 # 扣减库存并更新缓存
+#                 goods_locked.stock -= item.num
+#                 goods_locked.save()
+#                 REDIS_CONN.set(redis_stock_key, goods_locked.stock)  # 更新缓存
+#                 send_stock_change_message({  # 发送Kafka消息
+#                     "goods_id": goods.id,
+#                     "new_stock": goods_locked.stock,
+#                     "order_id": f"pending_{uuid.uuid4().hex[:8]}"
+#                 })
+#
+#                 # 计算金额
+#                 item_amount = goods_locked.price * item.num
+#                 total_amount += item_amount
+#                 order_items_data.append({
+#                     "goods": goods,
+#                     "quantity": item.num,
+#                     "count": goods_locked.price,
+#                     "cart_item_id": item.id  # 关联购物车项，用于恢复
+#                 })
+#
+#             # 创建订单
+#             order = Order.objects.create(
+#                 userinfo=user,
+#                 address=address,
+#                 order_num=uuid.uuid4().hex[:32],
+#                 trade_no=f"TRADE{timezone.now().strftime('%Y%m%d%H%M%S%f')}",
+#                 total_amount=total_amount,
+#                 status="待支付",
+#                 pay="alipay",
+#                 expire_time=timezone.now() + timezone.timedelta(seconds=ORDER_EXPIRE_SEC)
+#             )
+#
+#             # 批量创建订单项
+#             for item_data in order_items_data:
+#                 item_data["order"] = order
+#             Orderitem.objects.bulk_create([Orderitem(**data) for data in order_items_data])
+#
+#             # 标记购物车项为删除
+#             cart_items.update(is_delete=True)
+#             # 更新购物车缓存
+#             REDIS_CONN.delete(REDIS_CART_CACHE_KEY.format(user.id))
+#
+#         # 4. 异步处理
+#         REDIS_CONN.set(redis_idem_key, "success")
+#         REDIS_CONN.set(f"{redis_idem_key}:order_id", order.id)
+#         # 发送订单通知（异步）
+#         process_order_notification.delay(order.id)
+#
+#         return Response({
+#             "status": "success",
+#             "order_id": order.id,
+#             "total_amount": float(total_amount),
+#             "expire_time": order.expire_time.strftime("%Y-%m-%d %H:%M:%S")
+#         }, status=status.HTTP_201_CREATED)
+#
+#     except Exception as e:
+#         if "redis_idem_key" in locals():
+#             REDIS_CONN.delete(redis_idem_key)
+#         return Response(
+#             {"error": f"结算失败：{str(e)}"},
+#             status=status.HTTP_500_INTERNAL_SERVER_ERROR
+#         )

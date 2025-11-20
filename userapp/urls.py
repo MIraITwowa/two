@@ -1,13 +1,13 @@
 from django.urls import path
-
+from .views import test_connection
 # 用户app导包
 from userapp import views
 
 urlpatterns = [
     # userapp路由操作
-    path('user/auth/', views.auth, name='auth'),
-    path('user/logout/', views.logout, name='logout'),
-
+    path('auth/', views.auth, name='auth'),
+    path('info/', views.user_info, name='user_info'),
+    path('logout/', views.logout, name='logout'),
     # 地址管理
     path('user/addresses/', views.address_list, name='address'),
     # path('user/address/list', views.address_detail, name='address-list'),
@@ -18,4 +18,6 @@ urlpatterns = [
 
     # 实名认证
     path('user/realname/', views.realname_view, name='realname'),
+    #测试
+    path('test/', test_connection),
 ]

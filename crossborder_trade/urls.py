@@ -16,19 +16,28 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include ,re_path
-
+# 新增导入goodsapp的视图
+from goodsapp.views import get_categories
 # media配置路由
 from django.conf import settings
 from django.views.static import serve
 from django.conf.urls.static import static
+from django.http import HttpResponse
+from userapp.views import CustomTokenObtainPairView, auth, handle_c_hello  # 新增导入
+from rest_framework_simplejwt.views import TokenRefreshView
+# from .views import CustomTokenObtainPairView
+from django.http import JsonResponse
+def home(request):
+    return HttpResponse("服务器运行中")
 
-from userapp.views import CustomTokenObtainPairView  # 新增导入
 
 urlpatterns = [
+    path('token/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('admin/', admin.site.urls),
     path('api/token/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),  # 修改点
     # path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'), # 包含 your_app_name 应用的路由
-    path('api/', include('userapp.urls')),  # 假设你的 API 接口都以 /user/ 开头
+    path('api/user/', include('userapp.urls')),  # 假设你的 API 接口都以 /user/ 开头
     # 商城
     path('api/trade/', include('goodsapp.urls')),
     # 购物车
@@ -37,8 +46,11 @@ urlpatterns = [
     path('api/order/', include('orderapp.urls')),
     # 支付
     path('api/payment/', include('paymentapp.urls')),
+    path('', home, name='home'),
+    #没有什么用的
+    path('c_hello/',handle_c_hello, name='c_hello'),
+              ] + static(settings.STATIC_URL, document_root=settings.STATICFILES_DIRS[0] if hasattr(settings, 'STATICFILES_DIRS') and settings.STATICFILES_DIRS else settings.STATIC_ROOT)
 
-]
 # + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT))
 if settings.DEBUG:
     urlpatterns += [

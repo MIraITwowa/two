@@ -24,7 +24,8 @@ SECRET_KEY = 'django-insecure--$dqd5+0q@1px(v65hx!@lkkg7-y@skg9n1@ld9p&kmo3vqi_1
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 # 修改后端服务的主机地址
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+# ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.220.1']
+
 
 # Application definition
 
@@ -47,25 +48,37 @@ INSTALLED_APPS = [
     # 跨域处理
     'corsheaders',
 ]
-
 MIDDLEWARE = [
-
-    'django.middleware.security.SecurityMiddleware',  # 临时中间件先注释掉
+    'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'corsheaders.middleware.CorsMiddleware',  # 注意必须在这个位置
-    'django.middleware.common.CommonMiddleware',
+    'django.middleware.common.CommonMiddleware',  # 保留一个即可
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-
 ]
+# MIDDLEWARE = [
+#     'corsheaders.middleware.CorsMiddleware',
+#     'django.middleware.common.CommonMiddleware',
+#     'django.middleware.security.SecurityMiddleware',  # 临时中间件先注释掉
+#     'django.contrib.sessions.middleware.SessionMiddleware',
+#     # 'corsheaders.middleware.CorsMiddleware',  # 注意必须在这个位置
+#     'django.middleware.common.CommonMiddleware',
+#     'django.middleware.csrf.CsrfViewMiddleware',
+#     'django.contrib.auth.middleware.AuthenticationMiddleware',
+#     'django.contrib.messages.middleware.MessageMiddleware',
+#     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+#
+# ]
 
 # 允许前端请求网址的配置
 CORS_ALLOW_CREDENTIALS = True  # 允许携带cookie信息
-CORS_ORIGIN_ALLOW_ALL = True  # 允许所有来源进行跨域请求
+# CORS_ORIGIN_ALLOW_ALL = True  # 允许所有来源进行跨域请求
+CORS_ALLOW_ALL_ORIGINS = True  # 替换 CORS_ORIGIN_ALLOW_ALL
 
-# 跨域时，允许在请求头中携带的参数字段
+
+# 允许前端发送的header类型
 CORS_ALLOW_HEADERS = (
     'accept',
     'accept-encoding',
@@ -102,51 +115,80 @@ CACHES = {
     }
 }
 # 配置缓存结束
+# Celery 配置
+CELERY_BROKER_URL = 'redis://127.0.0.1:6379/2'  # 用 Redis 作为 Celery 任务队列，与缓存区分开
+CELERY_RESULT_BACKEND = 'redis://127.0.0.1:6379/3'  # 存储任务结果
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'UTC'
+# 并发 worker 数量，可根据服务器 CPU 核心数调整
+CELERY_WORKER_CONCURRENCY = 4
+
 
 # 指定自定义用户模型
 AUTH_USER_MODEL = 'userapp.UserInfo'  # 添加这行
 
 # JWT配置
 from datetime import timedelta
-
+from datetime import timedelta
 SIMPLE_JWT = {
-    # 使用 account 作为 token 的用户标识（与 USERNAME_FIELD 保持一致）
-    'USER_ID_FIELD': 'account',  # 修改点：原默认是 'id'
-    'USER_ID_CLAIM': 'account',  # token payload 中存储的字段名
-
-    # 登录时使用的字段（对应 authenticate() 的字段名）
-    'AUTHENTICATION_BACKENDS': [
-        'django.contrib.auth.backends.ModelBackend',
-    ],
-
-    # 自定义登录视图字段（允许用 account 代替 username）
-    'AUTH_USER_MODEL_USERNAME_FIELD': None,  # 禁用默认 username
-    'AUTH_USER_MODEL_ACCOUNT_FIELD': 'account',  # 指定自定义字段
-
-    # TOKEN无效，配置
-    'AUTH_HEADER_TYPES': ('Bearer',),
-    # Token 有效期配置
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=10),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
-    #
-    #     # 改模型时一起改的
-    #     'USER_ID_FIELD': 'id',  # 使用自定义模型的ID
-    #     # 'USER_ID_CLAIM': 'user_id',
-    #     # 'BLACKLIST_AFTER_ROTATION': False  # 禁用token黑名单
-    # }
-    # SIMPLE_JWT = {
-    #     'ROTATE_REFRESH_TOKENS': False,  # 不自动刷新 token
-    #     'BLACKLIST_AFTER_ROTATION': False,  # 不记录 token 到黑名单
+    'ROTATE_REFRESH_TOKENS': True,  # 刷新时自动颁发新token
+    'BLACKLIST_AFTER_ROTATION': True,
+    'AUTH_HEADER_TYPES': ('Bearer',),
 }
+# SIMPLE_JWT = {
+#     'USER_ID_FIELD': 'account',
+#     'USER_ID_CLAIM': 'account',
+#     'AUTH_HEADER_TYPES': ('Bearer',),
+#     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+#     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+# }
+# SIMPLE_JWT = {
+#     # 使用 account 作为 token 的用户标识（与 USERNAME_FIELD 保持一致）
+#     'USER_ID_FIELD': 'account',  # 修改点：原默认是 'id'
+#     'USER_ID_CLAIM': 'account',  # token payload 中存储的字段名
+#
+#     # 登录时使用的字段（对应 authenticate() 的字段名）
+#     'AUTHENTICATION_BACKENDS': [
+#         'django.contrib.auth.backends.ModelBackend',
+#     ],
+#
+#     # 自定义登录视图字段（允许用 account 代替 username）
+#     'AUTH_USER_MODEL_USERNAME_FIELD': None,  # 禁用默认 username
+#     'AUTH_USER_MODEL_ACCOUNT_FIELD': 'account',  # 指定自定义字段
+#
+#     # TOKEN无效，配置
+#     'AUTH_HEADER_TYPES': ('Bearer',),
+#     # Token 有效期配置
+#     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+#     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+#     #
+#     #     # 改模型时一起改的
+#     #     'USER_ID_FIELD': 'id',  # 使用自定义模型的ID
+#     #     # 'USER_ID_CLAIM': 'user_id',
+#     #     # 'BLACKLIST_AFTER_ROTATION': False  # 禁用token黑名单
+#     # }
+#     # SIMPLE_JWT = {
+#     #     'ROTATE_REFRESH_TOKENS': False,  # 不自动刷新 token
+#     #     'BLACKLIST_AFTER_ROTATION': False,  # 不记录 token 到黑名单
+# }
 # JWT配置结束
 # DRF配置
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
-    # 'DEFAULT_PERMISSION_CLASSES': (
-    #     'rest_framework.permissions.IsAuthenticated',
-    # )
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.IsAuthenticated',
+    ),
+    'DEFAULT_PARSER_CLASSES': [
+        'rest_framework.parsers.JSONParser',
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ]
 }
 
 ROOT_URLCONF = 'crossborder_trade.urls'
@@ -177,7 +219,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'crossborder_trade',
         'USER': 'root',
-        'PASSWORD': '2642',
+        'PASSWORD': '696969',
         'HOST': '127.0.0.1',
         'PORT': '3306',
         'OPTIONS': {
@@ -243,3 +285,127 @@ try:
     from .local_settings import *
 except ImportError:
     pass
+# 允许的前端域名（Vue项目所在的主机）
+# CORS_ALLOWED_ORIGINS = [
+#     "http://172.27.189.61:5174",
+#     "http://192.168.28.67:5174/",
+#
+#     # 如 "http://192.168.1.100:5174"
+# ]
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_ALL_ORIGINS = True
+# settings.py
+ALLOWED_HOSTS =  ['*']
+# settings.py
+
+
+
+#
+# REDIS_CACHE_CONFIG = {
+#     "host": "127.0.0.1",
+#     "port": 6379,
+#     "db": 1,
+#     "password": "",  # 如果 Redis 无密码，留空
+#     "decode_responses": True,
+#     "socket_timeout": 2,  # 缩短超时时间，避免请求阻塞过久
+#     "max_connections": 100,  # 连接池最大连接数
+# }
+# # Celery配置
+# CELERY_BROKER_URL = 'redis://localhost:6379/1'  # Redis作为消息代理
+# CELERY_RESULT_BACKEND = 'redis://localhost:6379/2'
+# CELERY_TIMEZONE = 'Asia/Shanghai'
+#
+# # Kafka配置
+# KAFKA_BOOTSTRAP_SERVERS = ['localhost:9092']  # Kafka服务地址
+#
+# REDIS_CELERY_BROKER_CONFIG = {
+#     "host": "127.0.0.1",
+#     "port": 6379,
+#     "db": 2,
+#     "password": "",
+#     "decode_responses": True,
+#     "socket_timeout": 2,
+#     "max_connections": 50,
+# }
+#
+# REDIS_CELERY_RESULT_CONFIG = {
+#     "host": "127.0.0.1",
+#     "port": 6379,
+#     "db": 3,
+#     "password": "",
+#     "decode_responses": True,
+#     "socket_timeout": 2,
+#     "max_connections": 50,
+# }
+#
+# # 修改 CACHES 和 Celery 配置，使用上述 Redis 配置
+# CACHES = {
+#     "default": {
+#         "BACKEND": "django_redis.cache.RedisCache",
+#         "LOCATION": f"redis://{REDIS_CACHE_CONFIG['host']}:{REDIS_CACHE_CONFIG['port']}/{REDIS_CACHE_CONFIG['db']}",
+#         "OPTIONS": {
+#             "CLIENT_CLASS": "django_redis.client.DefaultClient",
+#             "CONNECTION_POOL_KWARGS": {
+#                 "max_connections": REDIS_CACHE_CONFIG["max_connections"],
+#                 "socket_timeout": REDIS_CACHE_CONFIG["socket_timeout"],
+#             },
+#         }
+#     }
+# }
+#
+# CELERY_BROKER_URL = f"redis://{REDIS_CELERY_BROKER_CONFIG['host']}:{REDIS_CELERY_BROKER_CONFIG['port']}/{REDIS_CELERY_BROKER_CONFIG['db']}"
+# CELERY_RESULT_BACKEND = f"redis://{REDIS_CELERY_RESULT_CONFIG['host']}:{REDIS_CELERY_RESULT_CONFIG['port']}/{REDIS_CELERY_RESULT_CONFIG['db']}"
+# LOGGING = {
+#     'version': 1,
+#     'disable_existing_loggers': False,
+#     'handlers': {
+#         'file': {
+#             'level': 'INFO',
+#             'class': 'logging.FileHandler',
+#             'filename': os.path.join(BASE_DIR, 'django.log'),
+#         },
+#     },
+#     'loggers': {
+#         'django': {
+#             'handlers': ['file'],
+#             'level': 'INFO',
+#             'propagate': True,
+#         },
+#         'cartapp': {  # 示例：为购物车应用配置日志
+#             'handlers': ['file'],
+#             'level': 'INFO',
+#             'propagate': True,
+#         },
+#         'goodsapp': {  # 为商品应用配置日志
+#             'handlers': ['file'],
+#             'level': 'INFO',
+#             'propagate': True,
+#         },
+#     },
+# }
+#详细日志
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'level': 'DEBUG',  # {{ edit_1: 设置处理器日志级别为 DEBUG }}
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'loggers': {
+        'myapp': {
+            'handlers': ['console'],
+            'level': 'DEBUG',  # {{ edit_2: 设置应用日志级别为 DEBUG }}
+            'propagate': True,
+        },
+    },
+}
+# ... 其他配置 ...

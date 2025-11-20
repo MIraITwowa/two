@@ -6,18 +6,36 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from .models import UserInfo
 from rest_framework_simplejwt.views import TokenObtainPairView
 from .serializers import CustomTokenObtainPairSerializer
-
+from django.http import JsonResponse
 from rest_framework.permissions import IsAuthenticated
 from .models import Address, RealName
 from .serializers import AddressSerializer, RealNameSerializer
-
-
+from datetime import datetime, timedelta
+from rest_framework.permissions import IsAuthenticated, AllowAny  # 新增 AllowAny
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
 
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_info(request):
+    """获取当前登录用户的基础信息"""
+    user = request.user  # 已通过 IsAuthenticated 验证，确保是登录用户
+    # 按需返回 UserInfo 模型中的字段（根据你的实际模型字段调整）
+    data = {
+        "id": user.id,
+        "username": user.username,
+        "account": user.account,
+        # 可补充其他字段，如 user.phone、user.avatar 等（如果模型中有）
+    }
+    return Response({
+        'status': 'success',
+        'user': data
+    })
 @api_view(['POST'])
+@permission_classes([AllowAny])
 def auth(request):
+    print(request.data)
     action = request.data.get('action')
     if action == 'register':
         username = request.data.get('username')
@@ -49,6 +67,7 @@ def auth(request):
                     'refresh': str(refresh),
                     'access': str(refresh.access_token),
                     'userId': str(user.id),
+                    'access_expires_in': 600,
                 })
             else:
                 return Response({'error': 'wrong password'}, status=status.HTTP_401_UNAUTHORIZED,
@@ -198,7 +217,6 @@ def realname_view(request):
             'realname': None
         })
 
-
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def verification_status(request):
@@ -208,11 +226,11 @@ def verification_status(request):
     try:
         # 获取用户的实名认证信息
         real_name = RealName.objects.filter(rUserInfo=request.user).first()
-        is_verified = bool(real_name) and real_name.is_verified
+        is_verified = real_name.is_verified if real_name else False
 
         return Response({
             'status': 'success',
-            'is_verified': real_name.is_verified if real_name else False
+            'is_verified': is_verified
         })
     except Exception as e:
         # 添加详细的错误日志
@@ -221,5 +239,20 @@ def verification_status(request):
         print(traceback.format_exc())  # 打印完整的错误堆栈
         return Response({
             'status': 'error',
-            'message': '获取实名认证状态失败'
+            'message': '获取实名认证状态失败',
+            'error_detail': str(e)  # 添加详细错误信息便于调试
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+def test_connection(request):
+    return JsonResponse({
+        "status": "success",  # 注意冒号和逗号
+        "message": "后端连接正常！"
+    })
+def home_api(request):
+    response = JsonResponse({"status": "success", "data": "..."})
+    response["Access-Control-Allow-Origin"] = "http://192.168.2.67:5174/"  # 你的前端地址
+    response["Access-Control-Allow-Methods"] = "GET"
+    return response
+#没有用
+def handle_c_hello(request):
+    return JsonResponse({'status': 'success', 'message': 'Handled c_hello request'})
