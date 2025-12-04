@@ -250,7 +250,7 @@ def test_connection(request):
     })
 def home_api(request):
     response = JsonResponse({"status": "success", "data": "..."})
-    response["Access-Control-Allow-Origin"] = "http://192.168.2.67:5174/"  # 你的前端地址
+    response["Access-Control-Allow-Origin"] = "http://192.168.17.67:5174/"  # 你的前端地址
     response["Access-Control-Allow-Methods"] = "GET"
     return response
 #没有用

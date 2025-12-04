@@ -24,7 +24,7 @@ SECRET_KEY = 'django-insecure--$dqd5+0q@1px(v65hx!@lkkg7-y@skg9n1@ld9p&kmo3vqi_1
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 # 修改后端服务的主机地址
-# ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.220.1']
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '152.136.48.189']
 
 
 # Application definition
@@ -105,10 +105,11 @@ CORS_ALLOW_METHODS = (
 # 跨域配置结束
 
 # 配置缓存开始
+
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379/1",
+        "LOCATION": f"redis://{os.getenv('REDIS_HOST', '127.0.0.1')}:{os.getenv('REDIS_PORT', '6379')}/1",
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
         }
@@ -217,11 +218,11 @@ WSGI_APPLICATION = 'crossborder_trade.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'crossborder_trade',
-        'USER': 'root',
-        'PASSWORD': '696969',
-        'HOST': '127.0.0.1',
-        'PORT': '3306',
+        'NAME': os.getenv('DB_NAME', 'crossborder_trade'),
+        'USER':  os.getenv('DB_USER', 'root'),
+        'PASSWORD': os.getenv('DB_PASSWORD', '696969'),
+        'HOST': os.getenv('DB_HOST', '127.0.0.1'),
+        'PORT': os.getenv('DB_PORT', '3306'),
         'OPTIONS': {
             'charset': 'utf8mb4',  # 支持存储emoji和其他特殊字符
             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",  # 设置严格模式
@@ -295,7 +296,7 @@ except ImportError:
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_ALL_ORIGINS = True
 # settings.py
-ALLOWED_HOSTS =  ['*']
+# ALLOWED_HOSTS =  ['*']
 # settings.py
 
 

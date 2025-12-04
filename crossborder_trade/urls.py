@@ -32,9 +32,9 @@ def home(request):
 
 
 urlpatterns = [
-    path('token/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-    path('admin/', admin.site.urls),
+    path('api/token/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/admin/', admin.site.urls),
     path('api/token/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),  # 修改点
     # path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'), # 包含 your_app_name 应用的路由
     path('api/user/', include('userapp.urls')),  # 假设你的 API 接口都以 /user/ 开头
